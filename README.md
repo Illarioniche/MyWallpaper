@@ -28,7 +28,7 @@
 - **Your video on your desktop.** Local MP4, MOV, and other formats supported by macOS, playing in a continuous loop.
 - **Wallpaper collection.** Cards with thumbnails, custom names, and saved settings: add videos, switch between them, rename, and delete.
 - **Battery-aware playback.** Animated on external power and still on battery by default. Both modes are configurable.
-- **Smart pause.** Playback pauses separately on each display when windows cover the desktop.
+- **Smart pause.** Video pauses separately on each display when windows cover the desktop.
 - **Always within reach.** Menu bar controls, wallpaper restoration, and launch at login.
 - **Multiple displays.** Use all displays or just the main one, with Fill or Fit scaling.
 - **System wallpaper from video.** Optionally save a frame as your regular macOS wallpaper; it stays after you stop the video or quit the app.
@@ -58,7 +58,9 @@ On first launch, **Quick Start** explains how to add a local video, the default 
 
 New installations start in **English**, regardless of the macOS language. Previously saved **Русский**, **English**, or **System** choices are preserved on upgrade. Under **General → App Language**, choose **System**, **Русский**, or **English**. Your choice is saved and takes effect immediately, without restarting the app. System mode uses the first supported language in your macOS preferred-language list, falling back to English if none match.
 
-In **Wallpaper → Customize → Audio**, adjust the volume from **0 to 100%**. **Mute** works independently: it temporarily silences the video while keeping your chosen volume. A volume of **0%** is also silent, even when Mute is off.
+In **Wallpaper → Customize → Audio**, adjust the volume from **0 to 100%**. **Mute** works independently: it temporarily silences the video while keeping your chosen volume. A volume of **0%** is also silent, even when Mute is off. Muting and unmuting do not reset the audio position or restart playback.
+
+Sound plays once for all displays on a shared timeline. With **Pause When the Desktop Is Hidden** enabled, sound continues while at least one selected desktop is visible. When all selected desktops are covered, audio pauses and resumes from the same position when any desktop becomes visible. Turning this setting off keeps both video and audio playing behind windows. Switching displays does not restart or jump the sound. Manual pause, sleep, an inactive session, and power rules pause both video and audio.
 
 Under **Wallpaper → Customize → Appearance**, you can enable **System Wallpaper from Video**; it is off by default. The app saves a frame from the selected video as a still macOS wallpaper and updates it when you change the video, scaling, selected displays, or connected monitors. The frame applies to the current desktop on the selected displays; macOS may turn off Show on All Spaces when it is updated. You can turn that option back on manually in macOS Wallpaper settings if desired. Automatic application to every Space and display on the lock screen are not guaranteed. MyWallpaper continues to provide the animation. Turning this setting off stops future updates and leaves the last saved frame in place.
 
@@ -225,8 +227,8 @@ This command builds a universal app and creates a compressed disk image for drag
 ```text
 dist/
 ├── MyWallpaper.app
-├── MyWallpaper-1.0.0-universal.dmg
-└── MyWallpaper-1.0.0-universal.dmg.sha256
+├── MyWallpaper-1.0.1-universal.dmg
+└── MyWallpaper-1.0.1-universal.dmg.sha256
 ```
 
 The image contains the app, a link to Applications, and brief installation instructions. The version comes from `Info.plist`; the architecture comes from the built executable. To package an existing build without recompiling:
@@ -240,7 +242,7 @@ The filename reflects the actual architectures: `universal`, `arm64`, or `x86_64
 To verify a downloaded image, run this from the directory containing both files:
 
 ```sh
-shasum -a 256 -c MyWallpaper-1.0.0-universal.dmg.sha256
+shasum -a 256 -c MyWallpaper-1.0.1-universal.dmg.sha256
 ```
 
 The universal build includes Intel, but launch validation has been performed on Apple Silicon. Distribution with a verified developer identity separately requires Developer ID signing and Apple notarization.
@@ -288,7 +290,7 @@ The demo MP4 and intermediate images are saved in `.build/readme/`; the video is
 1. Click **Choose Video** or drag an MP4/MOV into the app window.
 2. Choose a section in the sidebar: **Wallpaper**, **General**, **Power**, **Screen Saver**, or **Updates**. These contain the wallpaper library and unified editor; startup and language settings; common power rules; the system screen saver library; and update checks and downloads.
 3. Control playback from the window or menu bar icon. Closing the window leaves the wallpaper running.
-4. Pause stops the video on its current frame. Turning the wallpaper off or quitting restores your regular desktop.
+4. Pause stops the video on its current frame and pauses audio. Turning the wallpaper off or quitting stops both and restores your regular desktop.
 
 Video playback loops, and sound is muted by default. Video volume ranges from 0–100% independently of mute; both settings are saved. The app remembers the selected file and interface language. If the file is deleted or becomes unavailable, choose it again. Codec support depends on AVFoundation in your installed macOS version.
 
@@ -315,6 +317,8 @@ Swift Testing unit tests cover saved settings, language selection and translatio
 ```sh
 ./scripts/test.sh
 ```
+
+To verify shared audio with real desktop windows, run `./scripts/test-shared-audio.sh` after the unit tests. It generates silent media, temporarily covers the desktops with its own windows, and checks mute/unmute, continuous audio across display changes, global pause, and cleanup. It leaves app preferences and libraries untouched. Use `--build-only` to compile without opening windows.
 
 The feed generator and real Sparkle installer have separate checks:
 
@@ -376,7 +380,7 @@ Launch at login uses [SMAppService.mainApp](https://developer.apple.com/document
 
 IOKit reports the power source through system notifications, without a timer. For startup in still mode, `AVAssetImageGenerator` extracts one frame and displays it until the video layer is ready. Pausing an already-playing video preserves its current frame.
 
-`AppLocalizer` selects the Russian or English `Resources/*/Localizable.strings` catalog according to the app's language setting. Changing the language updates the interface and menus without changing macOS settings. Volume and mute are stored separately and applied to the video players; muting does not reset the chosen volume.
+`AppLocalizer` selects the Russian or English `Resources/*/Localizable.strings` catalog according to the app's language setting. Changing the language updates the interface and menus without changing macOS settings. Volume and mute are stored separately and applied to one shared audio player; muting does not reset the chosen volume or playback position. Display video players remain muted. When pause-on-hidden is enabled, the shared audio player pauses only after all selected desktops are covered and resumes without resetting its position when any becomes visible.
 
 `UpdateController` requests the public GitHub API at `GET /repos/Illarioniche/MyWallpaper/releases/latest` and compares the installed app version with the latest stable release. Prereleases and drafts are not offered. The controller stores the automatic-check preference, the last attempt time for the daily interval, and the last successful check time. If a later check fails, a previously discovered update remains available. After explicit consent, `UpdateInstallationController` starts Sparkle, requiring Ed25519 signatures on both the feed and DMG, a matching release version and download URL, and an increasing build number. Sparkle’s scheduler is disabled; `UpdateController` alone handles periodic checks. A one-use `UpdateRelaunchState` restores the session after a confirmed installation. `WhatsNewController` shows bundled localized notes matching the installed version and remembers dismissal.
 
@@ -444,7 +448,9 @@ MyWallpaper 1.0 is a stable release for live wallpapers; video screen savers and
 
 При новой установке используется **английский**, независимо от языка macOS. Ранее сохранённый выбор **Русский**, **English** или **Системный** сохраняется при обновлении. Переключить язык можно в **General → App Language**. В **«Основные → Язык приложения»** доступны **Системный**, **Русский** и **English**. Выбор сохраняется и применяется сразу, без перезапуска. Системный режим выбирает первый поддерживаемый язык из списка предпочитаемых языков macOS; если подходящего нет, используется английский.
 
-В **«Обои → Настроить → Звук»** настрой громкость от **0 до 100%**. Переключатель **«Без звука»** работает независимо: он временно отключает звук, сохраняя выбранную громкость. Значение **0%** тоже даёт тишину, даже когда переключатель выключен.
+В **«Обои → Настроить → Звук»** настрой громкость от **0 до 100%**. Переключатель **«Без звука»** работает независимо: он временно отключает звук, сохраняя выбранную громкость. Значение **0%** тоже даёт тишину, даже когда переключатель выключен. Отключение и включение звука не сбрасывают позицию аудио и не перезапускают воспроизведение.
+
+Звук воспроизводится один раз для всех экранов по общей шкале времени. Если включена **«Пауза, когда рабочий стол скрыт»**, звук продолжается, пока виден хотя бы один выбранный рабочий стол. Когда все выбранные рабочие столы закрыты окнами, звук приостанавливается и продолжается с той же позиции, как только станет виден хотя бы один из них. При выключенной настройке и видео, и звук продолжаются за окнами. Переключение экранов не перезапускает звук и не меняет его позицию скачком. Ручная пауза, сон, неактивный сеанс и правила питания приостанавливают и видео, и звук.
 
 В **«Обои → Настроить → Оформление»** можно включить **«Системный фон из видео»**; по умолчанию эта настройка выключена. Приложение сохраняет кадр выбранного видео как статичные обои macOS и обновляет его при смене видео, масштаба, выбранных экранов или состава подключённых мониторов. Кадр применяется к текущему рабочему столу на выбранных экранах; macOS при этом может выключить «Показывать на всех пространствах Spaces». При желании снова включи этот параметр вручную в системных настройках обоев. Автоматическое применение ко всем Spaces и отображение кадра на экране блокировки не гарантируются. Анимацию продолжает воспроизводить MyWallpaper. Выключение настройки прекращает последующие обновления и оставляет последний сохранённый кадр.
 
@@ -611,8 +617,8 @@ open dist/MyWallpaper.app
 ```text
 dist/
 ├── MyWallpaper.app
-├── MyWallpaper-1.0.0-universal.dmg
-└── MyWallpaper-1.0.0-universal.dmg.sha256
+├── MyWallpaper-1.0.1-universal.dmg
+└── MyWallpaper-1.0.1-universal.dmg.sha256
 ```
 
 Внутри образа находятся приложение, ссылка на папку «Программы» и краткая инструкция. Версия берётся из `Info.plist`, архитектура — из готового исполняемого файла. Для упаковки уже собранного приложения без повторной компиляции:
@@ -626,7 +632,7 @@ dist/
 Проверка скачанного образа из каталога с обоими файлами:
 
 ```sh
-shasum -a 256 -c MyWallpaper-1.0.0-universal.dmg.sha256
+shasum -a 256 -c MyWallpaper-1.0.1-universal.dmg.sha256
 ```
 
 Universal-сборка включает Intel, но текущая проверка запуска выполнялась на Apple Silicon. Для распространения с подтверждённым разработчиком отдельно потребуются Developer ID и нотарификация Apple.
@@ -674,7 +680,7 @@ Universal-сборка включает Intel, но текущая провер�
 1. Нажмите «Выбрать видео» или перетащите MP4/MOV в окно приложения.
 2. В основном окне выберите раздел слева: **Обои**, **Основные**, **Питание**, **Заставка** или **Обновления**. Здесь находятся коллекция и единый редактор обоев; автозапуск и язык; общие правила питания; библиотека системных заставок; проверка и загрузка новых версий.
 3. Управляйте воспроизведением через окно или значок в строке меню. Закрытие окна оставляет обои включёнными.
-4. Пауза останавливает видео на текущем кадре. Остановка обоев или выход возвращает обычный рабочий стол.
+4. Пауза останавливает видео на текущем кадре и приостанавливает звук. Остановка обоев или выход останавливают и видео, и звук, возвращая обычный рабочий стол.
 
 Видео зацикливается; звук по умолчанию выключен. Громкость видео настраивается в диапазоне 0–100% отдельно от отключения звука; обе настройки сохраняются. Приложение запоминает выбранный файл и язык интерфейса. Если файл удалён или стал недоступен, его потребуется выбрать снова. Поддержка конкретного кодека определяется AVFoundation в установленной macOS.
 
@@ -701,6 +707,8 @@ Universal-сборка включает Intel, но текущая провер�
 ```sh
 ./scripts/test.sh
 ```
+
+Для проверки общего звука с настоящими окнами запусти `./scripts/test-shared-audio.sh` после модульных тестов. Скрипт создаёт бесшумное видео, временно перекрывает рабочие столы своими окнами и проверяет mute/unmute, непрерывность звука при смене экранов, общую паузу и очистку. Настройки и коллекции приложения не меняются. `--build-only` компилирует проверку без открытия окон.
 
 Отдельно проверяются генерация ленты и настоящий установщик Sparkle:
 
@@ -762,7 +770,7 @@ python3 scripts/test-update-installer.py
 
 Источник питания определяется через IOKit и обновляется по системным уведомлениям, без таймера. Для статичного запуска один кадр извлекается через `AVAssetImageGenerator` и показывается до готовности видеослоя; при паузе уже запущенного видео сохраняется текущий кадр.
 
-`AppLocalizer` выбирает русский или английский каталог `Resources/*/Localizable.strings` по настройке приложения. Смена языка обновляет интерфейс и меню без изменения системных настроек macOS. Громкость и отключение звука хранятся отдельно и применяются к видеоплеерам; отключение звука не сбрасывает выбранный уровень.
+`AppLocalizer` выбирает русский или английский каталог `Resources/*/Localizable.strings` по настройке приложения. Смена языка обновляет интерфейс и меню без изменения системных настроек macOS. Громкость и отключение звука хранятся отдельно и применяются к одному общему аудиопроигрывателю; отключение звука не сбрасывает выбранный уровень или позицию воспроизведения. Видеопроигрыватели экранов всегда заглушены. При включённой паузе скрытого рабочего стола общий аудиопроигрыватель приостанавливается, только когда закрыты все выбранные рабочие столы, и продолжается без сброса позиции, как только становится виден хотя бы один из них.
 
 `UpdateController` запрашивает публичный GitHub API `GET /repos/Illarioniche/MyWallpaper/releases/latest` и сравнивает версию установленного приложения с последним стабильным выпуском. Предварительные и черновые выпуски не предлагаются. Контроллер хранит настройку автоматической проверки и время последней попытки, чтобы соблюдать суточный интервал, а также время последней успешной проверки. Если повторная проверка не удалась, уже найденная новая версия остаётся доступна. После явного согласия `UpdateInstallationController` запускает Sparkle: проверяются подписи Ed25519 ленты и DMG, соответствие версии и адреса выбранному выпуску и рост номера сборки. Планировщик Sparkle отключён — периодическими проверками управляет только `UpdateController`. Одноразовый `UpdateRelaunchState` восстанавливает сеанс после подтверждённой установки; `WhatsNewController` показывает встроенные локализованные заметки именно установленной версии и запоминает закрытие.
 

@@ -44,39 +44,11 @@ struct WallpaperAudioTests {
     }
 
     @Test
-    func multipleDisplaysKeepOnlyOneAudioOutputAcrossChanges() {
-        var players = [AVQueuePlayer(), AVQueuePlayer(), AVQueuePlayer()]
-        for volume in [Float(0.25), 0.8, 1] {
-            apply(WallpaperAudioSettings(isMuted: false, volume: volume), to: players)
-            #expect(players.filter { !$0.isMuted }.count == 1)
-            #expect(!players[0].isMuted)
-            #expect(players.allSatisfy { $0.volume == volume })
-        }
-
-        apply(WallpaperAudioSettings(isMuted: true, volume: 0.4), to: players)
-        #expect(players.allSatisfy { $0.isMuted })
-
-        // A different display becomes primary after the old first one disappears.
-        players.removeFirst()
-        apply(WallpaperAudioSettings(isMuted: false, volume: 0.4), to: players)
-        #expect(!players[0].isMuted)
-        #expect(players[1].isMuted)
-        #expect(players.allSatisfy { $0.volume == 0.4 })
-        #expect(players.allSatisfy { $0.currentItem == nil && $0.rate == 0 && $0.timeControlStatus == .paused })
-    }
-
-    @Test
-    func invalidVolumeIsNormalizedBeforeReachingEveryPlayer() {
-        let players = [AVQueuePlayer(), AVQueuePlayer()]
-        apply(WallpaperAudioSettings(isMuted: false, volume: .nan), to: players)
-        #expect(players.allSatisfy { $0.volume == 1 })
-        #expect(!players[0].isMuted && players[1].isMuted)
-        #expect(players.allSatisfy { $0.currentItem == nil && $0.rate == 0 })
-    }
-
-    private func apply(_ settings: WallpaperAudioSettings, to players: [AVQueuePlayer]) {
-        for (index, player) in players.enumerated() {
-            settings.forDisplay(at: index).apply(to: player)
-        }
+    func invalidVolumeIsNormalizedBeforeReachingTheAudioPlayer() {
+        let player = AVQueuePlayer()
+        WallpaperAudioSettings(isMuted: false, volume: .nan).apply(to: player)
+        #expect(player.volume == 1)
+        #expect(!player.isMuted)
+        #expect(player.currentItem == nil && player.rate == 0)
     }
 }

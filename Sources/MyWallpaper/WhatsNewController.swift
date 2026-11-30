@@ -18,6 +18,20 @@ struct WhatsNewRelease: Equatable, Sendable {
     let features: [WhatsNewFeature]
 
     static let bundled: [Self] = [
+        Self(version: "1.0.1", build: "14",
+             titleKey: "Звук на нескольких экранах",
+             subtitleKey: "Исправления звука при работе с внешним монитором.",
+             features: [
+                WhatsNewFeature(symbol: "speaker.wave.2.fill",
+                                titleKey: "Исправлено включение звука",
+                                detailKey: "Снятие «Без звука» снова включает звук, даже если основной рабочий стол закрыт окнами, а другой виден."),
+                WhatsNewFeature(symbol: "waveform",
+                                titleKey: "Без перезапуска дорожки",
+                                detailKey: "Общая звуковая дорожка сохраняет позицию при смене экранов и переключении «Без звука»."),
+                WhatsNewFeature(symbol: "pause.circle.fill",
+                                titleKey: "Пауза на скрытых экранах",
+                                detailKey: "При включённой паузе скрытого рабочего стола звук приостанавливается, когда скрыты все обои, и продолжается с той же позиции при появлении любого рабочего стола.")
+             ]),
         Self(version: "1.0.0", build: "13",
              titleKey: "Первый стабильный выпуск",
              subtitleKey: "Твои обои, понятные настройки и помощь рядом.",

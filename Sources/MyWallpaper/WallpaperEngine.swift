@@ -13,6 +13,7 @@ final class WallpaperEngine: ObservableObject {
 
     var onPlaybackError: ((String, String?) -> Void)?
     private(set) var posterImage: CGImage?
+    private(set) var audioPlayback: WallpaperAudioPlayback?
 
     private var asset: AVURLAsset?
     private var surfaces: [WallpaperSurface] = []
@@ -24,6 +25,7 @@ final class WallpaperEngine: ObservableObject {
     private var playbackEnabled = false
     private var loadGeneration = 0
     private var surfaceGeneration = 0
+    private var audioGeneration = 0
     private lazy var coverageMonitor: DesktopCoverageMonitor = {
         let monitor = DesktopCoverageMonitor()
         monitor.onChange = { [weak self] coverage in
@@ -60,10 +62,21 @@ final class WallpaperEngine: ObservableObject {
         generator.appliesPreferredTrackTransform = true
         generator.maximumSize = CGSize(width: 3_840, height: 2_160)
         let poster = try await generator.image(at: .zero).image
+        let audioAsset = try await WallpaperAudioPlayback.prepare(asset: candidate, duration: duration)
         try Task.checkCancellation()
         guard generation == loadGeneration else { throw CancellationError() }
 
         beforeCommit?()
+        audioGeneration += 1
+        let audioGeneration = audioGeneration
+        audioPlayback?.dispose()
+        audioPlayback = audioAsset.map {
+            WallpaperAudioPlayback(asset: $0, settings: audio) { [weak self] detail in
+                guard let self, self.audioGeneration == audioGeneration else { return }
+                self.stop()
+                self.onPlaybackError?("Не удалось воспроизвести видео. Попробуйте выбрать другой файл.", detail)
+            }
+        }
         asset = candidate
         posterImage = poster
         hasWallpaper = true
@@ -79,22 +92,19 @@ final class WallpaperEngine: ObservableObject {
         self.target = target
         self.scaling = scaling
         self.audio = WallpaperAudioSettings(isMuted: isMuted, volume: volume)
+        audioPlayback?.configureAudio(audio)
         self.pauseWhenCovered = pauseWhenCovered
 
         if onlyAudioChanged {
             // Slider changes must not query other windows, rebuild surfaces,
             // or reevaluate whether a paused video should start playing.
-            for (index, surface) in surfaces.enumerated() {
-                surface.configureAudio(audio.forDisplay(at: index))
-            }
             return
         }
         if screensChanged, asset != nil {
             rebuildSurfaces()
         } else {
-            for (index, surface) in surfaces.enumerated() {
-                surface.configure(scaling: scaling, audio: audio.forDisplay(at: index),
-                                  pauseWhenCovered: pauseWhenCovered)
+            for surface in surfaces {
+                surface.configure(scaling: scaling, pauseWhenCovered: pauseWhenCovered)
             }
             updateCoverageMonitoring()
             refreshPlaybackState()
@@ -114,6 +124,9 @@ final class WallpaperEngine: ObservableObject {
         loadGeneration += 1
         surfaceGeneration += 1
         playbackEnabled = false
+        audioGeneration += 1
+        audioPlayback?.dispose()
+        audioPlayback = nil
         disposeSurfaces()
         asset = nil
         posterImage = nil
@@ -169,13 +182,12 @@ final class WallpaperEngine: ObservableObject {
         let generation = surfaceGeneration
         disposeSurfaces()
 
-        for (index, screen) in selectedScreens.enumerated() {
+        for screen in selectedScreens {
             let surface = WallpaperSurface(
                 asset: asset,
                 posterImage: posterImage,
                 screen: screen,
                 scaling: scaling,
-                audio: audio.forDisplay(at: index),
                 pauseWhenCovered: pauseWhenCovered,
                 onStateChanged: { [weak self] in
                     guard let self, self.surfaceGeneration == generation else { return }
@@ -217,6 +229,17 @@ final class WallpaperEngine: ObservableObject {
             ? surfaces.filter(\.isOccluded).count : 0
         isPausedForOcclusion = playbackEnabled && pauseWhenCovered && !surfaces.isEmpty
             && occludedDisplayCount == surfaces.count
+        audioPlayback?.setPlaybackEnabled(Self.audioPlaybackAllowed(
+            playbackEnabled: playbackEnabled, pauseWhenCovered: pauseWhenCovered,
+            coveredDisplays: surfaces.map(\.isOccluded)))
+    }
+
+    /// Keep one audio clock while any selected desktop is active. Covering the
+    /// last desktop pauses that clock; uncovering any desktop resumes it in place.
+    static func audioPlaybackAllowed(playbackEnabled: Bool, pauseWhenCovered: Bool,
+                                     coveredDisplays: [Bool]) -> Bool {
+        playbackEnabled && !coveredDisplays.isEmpty
+            && (!pauseWhenCovered || coveredDisplays.contains(false))
     }
 }
 
@@ -268,7 +291,6 @@ private final class WallpaperSurface {
         posterImage: CGImage,
         screen: NSScreen,
         scaling: VideoScaling,
-        audio: WallpaperAudioSettings,
         pauseWhenCovered: Bool,
         onStateChanged: @escaping @MainActor () -> Void,
         onFailure: @escaping @MainActor (String, String?) -> Void
@@ -279,7 +301,8 @@ private final class WallpaperSurface {
         displayID = Self.displayID(for: screen)
 
         player = AVQueuePlayer()
-        audio.apply(to: player)
+        // Audio belongs to the engine's shared timeline, never to a display.
+        player.isMuted = true
         player.preventsDisplaySleepDuringVideoPlayback = false
         looper = AVPlayerLooper(player: player, templateItem: AVPlayerItem(asset: asset))
         videoView = WallpaperVideoView(frame: NSRect(origin: .zero, size: screen.frame.size))
@@ -370,12 +393,7 @@ private final class WallpaperSurface {
         applyPlaybackPolicy()
     }
 
-    func configureAudio(_ audio: WallpaperAudioSettings) {
-        audio.apply(to: player)
-    }
-
-    func configure(scaling: VideoScaling, audio: WallpaperAudioSettings, pauseWhenCovered: Bool) {
-        configureAudio(audio)
+    func configure(scaling: VideoScaling, pauseWhenCovered: Bool) {
         videoView.configure(scaling: scaling)
         self.pauseWhenCovered = pauseWhenCovered
         applyPlaybackPolicy()

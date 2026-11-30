@@ -15,11 +15,6 @@ struct WallpaperAudioSettings: Equatable, Sendable {
         return min(max(value, 0), 1)
     }
 
-    /// Each display has a video player, but only the first may produce audio.
-    func forDisplay(at index: Int) -> WallpaperAudioSettings {
-        WallpaperAudioSettings(isMuted: isMuted || index != 0, volume: volume)
-    }
-
     @MainActor
     func apply(to player: AVPlayer) {
         player.volume = volume
