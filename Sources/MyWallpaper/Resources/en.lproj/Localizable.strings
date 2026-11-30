@@ -487,3 +487,13 @@
 "Новые установки запускаются на английском. Ранее выбранный язык сохраняется." = "New installations start in English. Your previously selected language is preserved.";
 "Заставки помечены Beta" = "Screen savers are marked Beta";
 "Работа зависит от версии macOS. Видео за полем ввода пароля не поддерживается." = "Behavior depends on the macOS version. Video behind the password field is not supported.";
+
+// MyWallpaper 1.0.1 release notes.
+"Звук на нескольких экранах" = "Audio across multiple displays";
+"Исправления звука при работе с внешним монитором." = "Audio fixes for external displays.";
+"Исправлено включение звука" = "Unmuting is fixed";
+"Снятие «Без звука» снова включает звук, даже если основной рабочий стол закрыт окнами, а другой виден." = "Turning off Mute restores sound even when windows cover the primary desktop and another desktop remains visible.";
+"Без перезапуска дорожки" = "No soundtrack restart";
+"Общая звуковая дорожка сохраняет позицию при смене экранов и переключении «Без звука»." = "One shared soundtrack keeps its position across display changes and Mute toggles.";
+"Пауза на скрытых экранах" = "Pause when desktops are hidden";
+"При включённой паузе скрытого рабочего стола звук приостанавливается, когда скрыты все обои, и продолжается с той же позиции при появлении любого рабочего стола." = "When Pause When Desktop Is Hidden is enabled, audio pauses when every wallpaper is hidden and resumes from the same position when any desktop becomes visible.";

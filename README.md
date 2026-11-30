@@ -227,8 +227,8 @@ This command builds a universal app and creates a compressed disk image for drag
 ```text
 dist/
 ├── MyWallpaper.app
-├── MyWallpaper-1.0.0-universal.dmg
-└── MyWallpaper-1.0.0-universal.dmg.sha256
+├── MyWallpaper-1.0.1-universal.dmg
+└── MyWallpaper-1.0.1-universal.dmg.sha256
 ```
 
 The image contains the app, a link to Applications, and brief installation instructions. The version comes from `Info.plist`; the architecture comes from the built executable. To package an existing build without recompiling:
@@ -242,7 +242,7 @@ The filename reflects the actual architectures: `universal`, `arm64`, or `x86_64
 To verify a downloaded image, run this from the directory containing both files:
 
 ```sh
-shasum -a 256 -c MyWallpaper-1.0.0-universal.dmg.sha256
+shasum -a 256 -c MyWallpaper-1.0.1-universal.dmg.sha256
 ```
 
 The universal build includes Intel, but launch validation has been performed on Apple Silicon. Distribution with a verified developer identity separately requires Developer ID signing and Apple notarization.
@@ -617,8 +617,8 @@ open dist/MyWallpaper.app
 ```text
 dist/
 ├── MyWallpaper.app
-├── MyWallpaper-1.0.0-universal.dmg
-└── MyWallpaper-1.0.0-universal.dmg.sha256
+├── MyWallpaper-1.0.1-universal.dmg
+└── MyWallpaper-1.0.1-universal.dmg.sha256
 ```
 
 Внутри образа находятся приложение, ссылка на папку «Программы» и краткая инструкция. Версия берётся из `Info.plist`, архитектура — из готового исполняемого файла. Для упаковки уже собранного приложения без повторной компиляции:
@@ -632,7 +632,7 @@ dist/
 Проверка скачанного образа из каталога с обоими файлами:
 
 ```sh
-shasum -a 256 -c MyWallpaper-1.0.0-universal.dmg.sha256
+shasum -a 256 -c MyWallpaper-1.0.1-universal.dmg.sha256
 ```
 
 Universal-сборка включает Intel, но текущая проверка запуска выполнялась на Apple Silicon. Для распространения с подтверждённым разработчиком отдельно потребуются Developer ID и нотарификация Apple.
